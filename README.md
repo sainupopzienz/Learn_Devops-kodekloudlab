@@ -5,7 +5,7 @@ Drop a file in → it appears in the Table of Contents automatically.
 
 ## Project Structure
 
-```
+#
 devops-wiki/
 ├── index.html          ← the entire app (single file)
 ├── topics/             ← one .md file per topic
