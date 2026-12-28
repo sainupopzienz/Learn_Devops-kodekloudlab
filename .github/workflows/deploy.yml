@@ -23,7 +23,7 @@ name: Build and Deploy
 on:
   push:
     branches:
-      - mbrain
+      - main
     paths-ignore:
       - 'k8s/**'
       - 'argocd/**'
