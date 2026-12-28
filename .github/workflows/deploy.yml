@@ -17,15 +17,13 @@
 #   AWS_ACCOUNT_ID         — your AWS account ID (992382438008)
 # ============================================================
 
+
 name: Build and Deploy
 
 on:
   push:
     branches:
       - main
-      - dev
-    # Run on any change EXCEPT manifests/docs, so the manifest commit
-    # made by CI never triggers another build
     paths-ignore:
       - 'k8s/**'
       - 'argocd/**'
@@ -37,7 +35,6 @@ permissions:
 env:
   AWS_REGION: us-east-1
   ECR_REPOSITORY: my-app
-  IMAGE_NAME: my-app
 
 jobs:
   build-and-push:
@@ -46,6 +43,7 @@ jobs:
 
     outputs:
       image_tag: ${{ steps.meta.outputs.tag }}
+      registry: ${{ steps.login-ecr.outputs.registry }}
 
     steps:
       - name: Checkout code
@@ -64,7 +62,7 @@ jobs:
 
       - name: Set image tag
         id: meta
-        run: echo "tag=${GITHUB_SHA::8}" >> $GITHUB_OUTPUT
+        run: echo "tag=${GITHUB_SHA::8}" >> "$GITHUB_OUTPUT"
 
       - name: Build Docker image
         run: |
@@ -79,7 +77,7 @@ jobs:
           docker push ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:latest
 
   update-manifest:
-    name: Update Kubernetes manifest with new image tag
+    name: Update Kubernetes manifest
     runs-on: ubuntu-latest
     needs: build-and-push
 
@@ -87,31 +85,28 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@v4
         with:
+          ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-region: ${{ env.AWS_REGION }}
-
-      - name: Login to Amazon ECR
-        id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
-
-      - name: Update image tag in deployment.yaml
+      - name: Update image tag
+        env:
+          NEW_IMAGE: ${{ needs.build-and-push.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ needs.build-and-push.outputs.image_tag }}
         run: |
-          NEW_IMAGE="${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ needs.build-and-push.outputs.image_tag }}"
-          sed -i "s|image: .*${{ env.IMAGE_NAME }}.*|image: ${NEW_IMAGE}|g" k8s/overlays/prod/deployment.yaml
-          echo "Updated image to: ${NEW_IMAGE}"
+          test -f k8s/overlays/prod/deployment.yaml
+          sed -i -E "s|(^[[:space:]]*image:).*|\\1 ${NEW_IMAGE}|" k8s/overlays/prod/deployment.yaml
+          grep -n 'image:' k8s/overlays/prod/deployment.yaml
 
       - name: Commit and push updated manifest
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
+
           git add k8s/overlays/prod/deployment.yaml
+
+          if git diff --cached --quiet; then
+            echo "No manifest changes to commit"
+            exit 0
+          fi
+
           git commit -m "ci: update image tag to ${{ needs.build-and-push.outputs.image_tag }} [skip ci]"
-          git pull --rebase origin main
-          git push
-for this pipeline to work what all i need o configure
+          git push origin HEAD:main
