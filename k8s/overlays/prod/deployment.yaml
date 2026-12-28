@@ -17,7 +17,7 @@ spec:
     spec:
       containers:
         - name: my-app
-          image: 590183746635.dkr.ecr.us-east-1.amazonaws.com/my-app:64b0b6d7
+          image: 590183746635.dkr.ecr.us-east-1.amazonaws.com/my-app:bf1eb034
           ports:
             - containerPort: 80
           resources:
