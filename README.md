@@ -1,7 +1,7 @@
 # DevOps Interview Wiki 🚀
 
 A file-based DevOps reference wiki. Each topic is a plain `.md` file in the `topics/` folder.
-Drop a file in → it appears in the Table of Contents automatically.
+Drop a file in → it appears in the Table of Contents automatically. 
 
 ## Project Structure
 
