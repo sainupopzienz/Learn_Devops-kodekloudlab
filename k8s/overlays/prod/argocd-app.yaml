@@ -1,0 +1,59 @@
+# ============================================================
+# ArgoCD Application CRD
+#
+# This tells ArgoCD:
+#   - WHERE to get the manifests from  (your GitHub repo)
+#   - WHERE to deploy them             (this EKS cluster)
+#   - HOW to sync                      (automatically on every git push)
+#
+# Apply this once after ArgoCD is installed:
+#   kubectl apply -f k8s-examples/argocd-app.yaml
+#
+# After that, every git push to the path below automatically
+# deploys to the cluster. No manual kubectl apply needed.
+# ============================================================
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: my-app
+  namespace: argocd               # ArgoCD always lives in argocd namespace
+  finalizers:
+    # Tells ArgoCD to delete all deployed resources when this Application is deleted
+    - resources-finalizer.argocd.argoproj.io
+spec:
+
+  # Which ArgoCD instance manages this app
+  project: default
+
+  # ---- Source: your GitHub repo ----
+  source:
+    repoURL: https://github.com/sainupopzienz/Learn_Devops-kodekloudlab
+    targetRevision: main           # branch to watch
+    path: k8s/overlays/prod        # folder inside repo that contains your manifests
+    # If your manifests are plain YAML, leave the above as is.
+    # If you use Helm inside the repo, add:
+    # helm:
+    #   valueFiles:
+    #     - values.prod.yaml
+
+  # ---- Destination: this EKS cluster ----
+  destination:
+    server: https://kubernetes.default.svc   # in-cluster, ArgoCD talks to its own cluster
+    namespace: myapp                         # namespace to deploy into (must exist)
+
+  # ---- Sync policy: auto-deploy on every git push ----
+  syncPolicy:
+    automated:
+      prune: true       # delete resources from cluster that are removed from git
+      selfHeal: true    # revert any manual kubectl changes back to what git says
+    syncOptions:
+      - CreateNamespace=true      # create namespace if it does not exist
+      - PrunePropagationPolicy=foreground
+      - PruneLast=true
+    retry:
+      limit: 3
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 1m

@@ -1,0 +1,36 @@
+# ============================================================
+# ArgoCD UI — Ingress via AWS Load Balancer Controller
+#
+# Exposes the ArgoCD web UI through an internet-facing ALB.
+# Apply after ArgoCD is installed and LBC is running.
+#
+# The UI will be accessible at:
+#   http://<ALB_DNS_NAME>
+# Or add a CNAME in your DNS provider:
+#   argocd.yourdomain.com -> <ALB_DNS_NAME>
+# ============================================================
+
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd-ingress
+  namespace: argocd
+  annotations:
+    kubernetes.io/ingress.class: alb
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP": 80}]'
+    alb.ingress.kubernetes.io/backend-protocol: HTTP   # ArgoCD server runs insecure mode
+    alb.ingress.kubernetes.io/healthcheck-path: /healthz
+    alb.ingress.kubernetes.io/tags: "Project=kodekloud-eks,Component=argocd"
+spec:
+  rules:
+    - http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  number: 80
